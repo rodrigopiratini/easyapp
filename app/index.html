@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.83.1 \u00b7 01/12/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.84.0 \u00b7 01/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -4053,8 +4053,11 @@ window.pedirTexto = function (o, feito) {
         (R[7] || []).forEach(function (l) { if (((l.categorias || {}).natureza) === 'INVESTIMENTO') aplicou(l); });
         var aplicadoMes = n(aplicadoEm[mes] || 0);
         var historico = fechados.map(function (ref) {
-          var f = fluxoPassado(ref), sobra = n(f.jaEntrou - f.jaSaiu + (aplicadoEm[ref] || 0));
-          return { mes: ref, sobra: sobra, faltou: n(aporte - sobra) };
+          /* 01/12: o que o mês GUARDOU é o que foi aplicado de fato (aplicações - resgates).
+             Antes era o resultado do caixa + aplicações: novembro fechou -553 no caixa e a
+             reserva "perdeu" dinheiro sem nada ter saído dela. O caixa fica só de informação. */
+          var f = fluxoPassado(ref), aplicou = n(aplicadoEm[ref] || 0);
+          return { mes: ref, sobra: aplicou, caixa: n(f.jaEntrou - f.jaSaiu + aplicou), faltou: n(aporte - aplicou) };
         });
         var atraso = Math.max(0, historico.reduce(function (a, h) { return a + h.faltou; }, 0));
         var reprog = atraso > 0 ? Math.round(atraso / REPROGRAMAR / 10) * 10 : 0;
@@ -16817,7 +16820,7 @@ function renderMetas(){
       ': o primeiro mês fecha no fim dele, e aí aparece aqui o que cada mês guardou contra a reserva</div>';
   } else {
     // por mês: o que guardou contra a reserva do plano, com a barrinha do quanto cumpriu
-    h+='<div class="tg-cab" style="grid-template-columns:52px 1fr 1fr 1fr"><span></span><span>guardou</span><span>reserva</span><span>diferença</span></div>';
+    h+='<div class="tg-cab" style="grid-template-columns:52px 1fr 1fr 1fr"><span></span><span>aplicou</span><span>meta</span><span>diferença</span></div>';
     hist.forEach(function(x){
       var bom=x.sobra>=m.aporte, dif=n2(x.sobra-m.aporte);
       var pc=m.aporte>0?Math.max(0,Math.min(100,x.sobra/m.aporte*100)):0;
@@ -16827,6 +16830,8 @@ function renderMetas(){
         '<span class="'+(bom?'pos':'neg')+'" style="font-weight:600">'+num(x.sobra)+'</span>'+
         '<span style="color:var(--dim)">'+num(m.aporte)+'</span>'+
         '<span class="'+(dif>=0?'pos':'neg')+'">'+(dif>=0?'+':'')+num(dif)+'</span></div>'+
+        (x.caixa!==undefined?'<div style="font-size:11px;color:var(--dim);margin-top:2px">caixa do mês: '+
+          '<span class="'+(x.caixa>=0?'pos':'neg')+'">'+num(x.caixa)+'</span> (não mexe na reserva)</div>':'')+
         '<div class="bar" style="height:4px;margin-top:5px"><i style="width:'+pc.toFixed(0)+'%;background:'+(bom?'var(--ok)':'var(--bad)')+'"></i></div></div>';
     });
   }
