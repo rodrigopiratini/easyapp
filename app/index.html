@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.83.0 \u00b7 27/11/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.83.1 \u00b7 01/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -15189,7 +15189,9 @@ function blocoProximos(){
       moeda(fimMes.acumulado)+' <span style="font-weight:400;color:var(--dim);font-size:11px">fim de '+
       CURTO[fimMes.mes]+'</span></span></div>';
 
-  var anoAgora = Number((ST.mes||'').split('-')[0]) || new Date().getFullYear();
+  /* o ano de HOJE (01/12): era o do mês escolhido na tela Mês - quem tinha ido a jan/27
+     no Mês via a Análise abrir 2027 em cima e 2026 fechado embaixo */
+  var anoAgora = Number(hojeRefTela().slice(0,4)) || new Date().getFullYear();
   h+='<div class="lbl" style="margin:10px 0 2px">'+anoAgora+', mês a mês</div>'+
      '<div class="cab-ln fica proj" style="grid-template-columns:32px 1fr 1fr 1fr 1.02fr">'+
      '<span style="text-align:left">mês</span><span>entra</span><span>sai</span>'+
