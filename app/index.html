@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.84.0 \u00b7 01/12/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.85.0 \u00b7 07/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -11113,6 +11113,7 @@ window.pedirTexto = function (o, feito) {
     color:var(--txt)!important;font-size:12px!important;font-weight:600;padding:9px 4px 7px!important;display:flex;flex-direction:column;align-items:center;gap:4px;line-height:1.2;cursor:pointer}
   #movFolha .mv-ac button.x{color:var(--bad)!important}
   #movFolha .mv-ac button:disabled{opacity:.38;cursor:default}
+  #movFolha .mv-real{margin:12px 0 0!important;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:13.5px!important;padding:11px!important;border-radius:12px!important}
   #movFolha .mv-por{grid-column:1/-1;font-size:11px;color:var(--dim);text-align:center}
   #movFolha .mv-cf{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);font-size:13px;text-align:left}
   #movFolha .mv-cf div{display:flex;gap:8px;margin-top:9px}
@@ -13856,7 +13857,8 @@ function desenharArvoreMes(){
 var IC_ACAO={
   pv:'<svg viewBox="0 0 24 24" width="18" height="18" style="width:18px!important;height:18px!important;flex:none" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
   rp:'<svg viewBox="0 0 24 24" width="18" height="18" style="width:18px!important;height:18px!important;flex:none" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m11 14 2 2-2 2"/></svg>',
-  x:'<svg viewBox="0 0 24 24" width="18" height="18" style="width:18px!important;height:18px!important;flex:none" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>'
+  x:'<svg viewBox="0 0 24 24" width="18" height="18" style="width:18px!important;height:18px!important;flex:none" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+  ok:'<svg viewBox="0 0 24 24" width="18" height="18" style="width:18px!important;height:18px!important;flex:none" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
 };
 function modoExcluir(d){
   if(d.daVerba>0.005) return '';
@@ -13882,12 +13884,45 @@ function acoesDaConta(d, nat){
     if(!ex) por.push('Teve '+(rec?'entrada':'gasto')+' sem previsto: não há o que tirar do mês.');
   }
   return '<div class="mv-res"><span>previsto <b>'+num(prev)+'</b>'+(d.daVerba>0.005?' (verba do cartão)':'')+'</span><span>'+sit+'</span></div>'+
+    /* 07/12: o que falta do previsto vira um lançamento realizado - a tela de
+       lançar já vem preenchida (tipo, subcategoria, valor, descrição, data, banco) */
+    (prev-real>0.005 && d.categoria!=='CARTAO - A CLASSIFICAR'
+      ? '<button class="bt-ac mv-real" onclick="contaRealizar('+cj+',\''+(rec?'RECEITA':'DESPESA')+'\')">'+IC_ACAO.ok+(rec?'Recebido: lançar como realizado':'Pago: lançar como realizado')+'</button>' : '')+
     '<div class="mv-ac" style="--n:3">'+
       '<button onclick="contaPrevisto('+cj+')">'+IC_ACAO.pv+'Mudar previsto</button>'+
       '<button'+(podeRp?' onclick="contaReprog('+cj+')"':' disabled')+'>'+IC_ACAO.rp+(rec?'Reprogramar o que falta':'Reprogramar sobra')+'</button>'+
       '<button class="x"'+(ex?' onclick="contaExcluir('+cj+',\''+ex+'\')"':' disabled')+'>'+IC_ACAO.x+'Excluir do mês</button>'+
       (por.length?'<div class="mv-por">'+por.join(' ')+'</div>':'')+
     '</div><div id="movCf"></div>';
+}
+/* Previsto -> realizado (07/12): abre o Lançar à mão já preenchido com o que
+   falta do previsto; a pessoa só confere (ajusta o que quiser) e toca Lançar. */
+function contaRealizar(cat, nat){
+  var d=linhaDoMes(cat); if(!d) return;
+  nat = nat==='RECEITA' || (!nat && catNatureza(cat)==='RECEITA') ? 'RECEITA' : 'DESPESA';
+  var falta=Math.max(0,(d.previsto||0)-(d.realizado||0));
+  // a data: hoje, se for o mês aberto; senão o mesmo dia dentro do mês aberto
+  var h=new Date(), hj=h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0');
+  var data=hj;
+  if(ST.mes && hj.slice(0,7)!==ST.mes){
+    var a=+ST.mes.slice(0,4), m=+ST.mes.slice(5,7), ult=new Date(a,m,0).getDate();
+    data=ST.mes+'-'+String(Math.min(h.getDate(),ult)).padStart(2,'0');
+  }
+  fecharMovimento();
+  abrirLancar();
+  setTimeout(function(){
+    if(el('nTipo') && nat!=='DESPESA') escolherSeg('nTipo', nat);
+    if(el('nQuando')) escolherSeg('nQuando', 'REAL');
+    var c=el('nc'), b=el('btn_nc');
+    if(c){
+      c.value=cat;
+      if(b) b.innerHTML=ponto(familiaDe(cat))+tx(cat)+'<span style="margin-left:auto;color:var(--dim)">&#9662;</span>';
+    }
+    if(el('nd')) el('nd').value=nomeBonito(semGrupo(cat, d.grupo||familiaDe(cat)));
+    if(el('nv')) el('nv').value=num(falta);
+    if(el('nda')) el('nda').value=data;
+    mudouCatNovo();          // "Saiu de/Entrou em" e o banco de costume (ONDE_PAGA)
+  }, 60);
 }
 function contaPrevisto(cat){
   var d=linhaDoMes(cat); if(!d) return;
