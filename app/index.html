@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.85.0 \u00b7 07/12/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.86.0 \u00b7 09/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -4125,9 +4125,12 @@ window.pedirTexto = function (o, feito) {
           historico: historico, meta: meta, aplicado: aplicadoMes, inicio: inicio,
           // o ano, para a aba Metas: o que os meses fechados guardaram contra
           // o que o plano pedia para eles
+          // 09/12: conta também o mês corrente (o que já se aplicou nele e a
+          // parte dele), como a régua da reserva - antes o ano parava no último
+          // mês fechado e os números não batiam com o "guardado / deveria"
           guardadoAno: n(historico.filter(function (h) { return h.mes.slice(0, 4) === mes.slice(0, 4); })
-                         .reduce(function (a, h) { return a + h.sobra; }, 0)),
-          deviaAno: aporte * historico.filter(function (h) { return h.mes.slice(0, 4) === mes.slice(0, 4); }).length,
+                         .reduce(function (a, h) { return a + h.sobra; }, 0) + aplicadoMes),
+          deviaAno: aporte * (historico.filter(function (h) { return h.mes.slice(0, 4) === mes.slice(0, 4); }).length + 1),
           receita: fecha.receita, despesa: fecha.despesa, sobra: fecha.sobra,
           saldoFim: linha.acumulado,
           curva: (function () {
@@ -16870,9 +16873,24 @@ function renderMetas(){
         '<div class="bar" style="height:4px;margin-top:5px"><i style="width:'+pc.toFixed(0)+'%;background:'+(bom?'var(--ok)':'var(--bad)')+'"></i></div></div>';
     });
   }
+  // o mês corrente também aparece (09/12), marcado "em andamento": é ele que
+  // fecha a conta com a régua e com o resumo do ano
+  if(m.aporte>0){
+    var bomA=aplicado>=m.aporte, difA=n2(aplicado-m.aporte);
+    var pcA=Math.max(0,Math.min(100,aplicado/m.aporte*100));
+    if(!hist.length) h+='<div class="tg-cab" style="grid-template-columns:52px 1fr 1fr 1fr"><span></span><span>aplicou</span><span>meta</span><span>diferença</span></div>';
+    h+='<div style="padding:6px 0">'+
+      '<div class="tg-num" style="grid-template-columns:52px 1fr 1fr 1fr;font-size:13px">'+
+      '<span style="color:var(--dim)">'+CURTO[Number(m.mes.split('-')[1])]+'<small style="font-size:10px"> '+m.mes.slice(2,4)+'</small></span>'+
+      '<span class="'+(bomA?'pos':'')+'" style="font-weight:600">'+num(aplicado)+'</span>'+
+      '<span style="color:var(--dim)">'+num(m.aporte)+'</span>'+
+      '<span class="'+(difA>=0?'pos':'')+'">'+(difA>=0?'+':'')+num(difA)+'</span></div>'+
+      '<div style="font-size:11px;color:var(--dim);margin-top:2px">em andamento</div>'+
+      '<div class="bar" style="height:4px;margin-top:5px"><i style="width:'+pcA.toFixed(0)+'%;background:var(--ok)"></i></div></div>';
+  }
   h+='</div>';
 
-  if(hist.length) h+='<div class="lbl" style="margin:12px 0 6px">'+m.mes.substring(0,4)+'</div>'+
+  h+='<div class="lbl" style="margin:12px 0 6px">'+m.mes.substring(0,4)+' (até '+CURTO[Number(m.mes.split('-')[1])].toLowerCase()+')</div>'+
     '<div class="mini">'+
       miniCard('guardado', num(m.guardadoAno), m.guardadoAno>=0?'pos':'neg')+
       miniCard('devia', num(m.deviaAno))+
