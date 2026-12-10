@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.86.0 \u00b7 09/12/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.86.1 \u00b7 10/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -11093,9 +11093,12 @@ window.pedirTexto = function (o, feito) {
   /* o degradê na cor da categoria separa um bloco do outro */
   .ma-gh{padding:9px 6px 9px 6px;margin:6px 0 2px;border-radius:12px;cursor:pointer}
   .ma-gh .ma-c{font-weight:700}
-  .ma-n{display:flex;align-items:center;gap:9px;min-width:0}
+  .ma-n{display:flex;align-items:center;gap:7px;min-width:0}
   .ma-ic{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-size:15px;color:#fff;font-weight:700;flex:none}
-  .ma-gn{flex:1;min-width:0;font-weight:700;font-size:14px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* nome do grupo quebra em até 2 linhas (como a subcategoria): numa linha só,
+     "Educação", "Mobilidade" e "Festa 15 Anos" viravam "Educac…" no celular */
+  .ma-gn{flex:1;min-width:0;font-weight:700;font-size:13.5px;line-height:1.2;overflow-wrap:anywhere;hyphens:auto}
+  .ma-gn b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:700}
   .ma-gn small{display:block;font-size:11px;font-weight:500;color:var(--dim)}
   .ma-seta{color:var(--dim);font-size:10px;transition:transform .2s}
   .ma-gr.fe .ma-seta{transform:rotate(-90deg)}
@@ -13832,7 +13835,7 @@ function arvoreMes(lista, nat, q, bate){
     h+='<div class="ma-gr'+(q||ab[k]?'':' fe')+'" style="--c:'+cor(g)+'">'+
       '<div class="ma-G ma-gh" style="background:linear-gradient(90deg,'+cor(g)+'2e,transparent 75%)"'+(q?'':' onclick="mesAlternar('+kj+')"')+'><div class="ma-n">'+
         '<span class="ma-ic" style="background:'+cor(g)+'">'+iconeCat(g)+'</span>'+
-        '<span class="ma-gn">'+tx(nomeBonito(g))+'<small>'+it.length+(it.length===1?' conta':' contas')+'</small></span>'+
+        '<span class="ma-gn"><b>'+tx(nomeBonito(g))+'</b><small>'+it.length+(it.length===1?' conta':' contas')+'</small></span>'+
         '<span class="ma-seta">&#9662;</span></div>'+
         '<div class="ma-c ma-dim">'+num(p)+'</div><div class="ma-c">'+num(r)+'</div><div class="ma-c">'+maSaldo(p, r, rec)+'</div></div>'+
       '<div class="ma-sub">'+it.map(function(d){ return linhaArv(d, nat); }).join('')+'</div></div>';
