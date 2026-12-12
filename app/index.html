@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.87.0 \u00b7 11/12/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.88.0 \u00b7 12/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -4496,6 +4496,9 @@ window.pedirTexto = function (o, feito) {
      'SIM deixa o app lançar sem perguntar quando já sabe a subcategoria do fornecedor.'],
     ['AUTO_CONFIRMAR_ABAIXO_DE', 'dinheiro', 'Confirmar sozinho abaixo de',
      'Zero = sempre perguntar.'],
+    // 12/12: o aviso do Santander não diz em quantas vezes; acima disto a compra espera no Classificar
+    ['PERGUNTAR_PARCELAS_ACIMA_DE', 'dinheiro', 'Compra no crédito acima de: perguntar as parcelas',
+     'Mesmo de fornecedor conhecido, a compra no crédito acima deste valor vai para o Classificar, onde você escolhe em quantas vezes. Zero = desligado.'],
     // caixa ou competência: tem cartão próprio no topo de Ajustes (cfgRegime)
     ['REGIME', 'texto', 'Como contar o mês', '', 'plano']
   ];
@@ -4510,7 +4513,7 @@ window.pedirTexto = function (o, feito) {
     VALORIZACAO_IMOVEL: 0.05, DEPRECIACAO_CARRO_ANO: 0.10, JUROS_FINANCIAMENTO: 0.10,
     TROCA_CARRO_ANOS: 5, CUSTO_TROCA_CARRO: 0, RESERVA_VIAGEM_ANO: 0,
     NASCIMENTO: '', IDADE_APOSENTADORIA: 60,
-    AUTO_CONFIRMAR_CONHECIDOS: 'NAO', AUTO_CONFIRMAR_ABAIXO_DE: 0, FECHAMENTOS: ''
+    AUTO_CONFIRMAR_CONHECIDOS: 'NAO', AUTO_CONFIRMAR_ABAIXO_DE: 0, PERGUNTAR_PARCELAS_ACIMA_DE: 0, FECHAMENTOS: ''
   };
 
   function configuracoes(anoPedido) {
@@ -13060,6 +13063,9 @@ function confirmar(i){
     // falhou de verdade: avisa e devolve o cartão (antes dizia "Confirmado" e nada mudava)
     if(r && r.ok===false){ toast('Não salvei: '+(r.erro||'tente de novo')); var c=el('p'+i); if(c) c.style.opacity=1; return; }
     if(vezes>1){
+      // parcelado também lembra o fornecedor (antes saía aqui e a regra nunca era gravada)
+      if(lembrarDe(p)) google.script.run.withSuccessHandler(function(){}).withFailureHandler(function(){})
+        .apiClassificarFornecedor(chaveFornecedor(p), cat);
       google.script.run.withSuccessHandler(function(r){
         toast(r&&r.ok ? 'Confirmado em '+r.vezes+'x de '+moeda(r.parcela) : 'Confirmado, mas não parcelei: '+((r&&r.erro)||''));
         ST.ano=null; carregar();
