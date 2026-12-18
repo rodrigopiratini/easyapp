@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.88.0 \u00b7 12/12/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.88.1 \u00b7 18/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -935,7 +935,7 @@ window.pedirTexto = function (o, feito) {
       lerTudo('/rest/v1/lancamentos?select=id,data,valor,descricao,fornecedor,meio,categorias(nome,grupo),contas(nome)'
               + (comp ? dataEntre(mes) : '&mes_ref=eq.' + mes)
               + '&meio=eq.CARTAO_CREDITO&natureza=eq.DESPESA&status=neq.IGNORADO'),
-      lerTudo('/rest/v1/' + rm + '?select=categoria,previsto&mes_ref=eq.' + mes),
+      lerTudo('/rest/v1/' + rm + '?select=categoria,grupo,previsto&mes_ref=eq.' + mes),
       comp ? [] : cartoesComFechamento()
     ]).then(function (r) {
       var t = comp ? { compras: r[3].length, total: r[3].reduce(function (a, l) { return a + (Number(l.valor) || 0); }, 0) }
@@ -983,7 +983,36 @@ window.pedirTexto = function (o, feito) {
                  fora: 0, sobra: n(m - g), metaDia: m ? n(m / dias) : 0,
                  metaAteHoje: m ? n(m * dia / dias) : null,
                  porDia: m > g ? n((m - g) / Math.max(1, dias - dia)) : 0 };
-      }).sort(function (a, b) { return b.gasto - a.gasto; });
+      });
+
+      /* As contas do grupo ligado a um extra (META_CARTAO_EXTRA) entram aqui
+         mesmo que no cadastro "saiam pelo caixa": o extra é do cartão, então a
+         meta delas é o previsto do mês e o gasto é só o que passou no cartão.
+         Sem isto a viagem com extra não aparecia na tela Cartão. */
+      if (Object.keys(gruposDoExtra).length) {
+        var jaTem = {}, doGrupo = {};
+        porCategoria.forEach(function (x) { jaTem[x.categoria] = true; });
+        r[4].forEach(function (x) {
+          if (jaTem[x.categoria] || !gruposDoExtra[String(x.grupo || '').toUpperCase()]) return;
+          var o = doGrupo[x.categoria] = doGrupo[x.categoria] || { grupo: x.grupo, meta: 0, gasto: 0 };
+          o.meta += Number(x.previsto) || 0;
+        });
+        r[3].forEach(function (l) {
+          var c = l.categorias || {}, nm = c.nome || '';
+          if (!nm || jaTem[nm] || !gruposDoExtra[String(c.grupo || '').toUpperCase()]) return;
+          var o = doGrupo[nm] = doGrupo[nm] || { grupo: c.grupo, meta: 0, gasto: 0 };
+          o.gasto += Number(l.valor) || 0;
+        });
+        Object.keys(doGrupo).forEach(function (nm) {
+          var o = doGrupo[nm], m = n(o.meta), g = n(o.gasto);
+          if (m < 0.005 && g < 0.005) return;
+          porCategoria.push({ categoria: nm, grupo: o.grupo, meta: m, gasto: g,
+                              fora: 0, sobra: n(m - g), metaDia: m ? n(m / dias) : 0,
+                              metaAteHoje: m ? n(m * dia / dias) : null,
+                              porDia: m > g ? n((m - g) / Math.max(1, dias - dia)) : 0 });
+        });
+      }
+      porCategoria.sort(function (a, b) { return b.gasto - a.gasto; });
 
       /* A verba livre (CARTAO - A CLASSIFICAR) paga as compras de cartão em
          contas SEM meta, da menor para a maior - a mesma regra da tela Mês.
