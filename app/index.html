@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.88.4 \u00b7 28/12/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.88.5 \u00b7 28/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -730,9 +730,13 @@ window.pedirTexto = function (o, feito) {
             .then(function (l) { return l.map(function (x) { return { valor: x.valor, meio: x.meio, categorias: { nome: x.categoria } }; }); })
         : lerTudo('/rest/v1/lancamentos?select=valor,meio,categorias(nome)&mes_ref=eq.' + mes
               + '&status=neq.IGNORADO&categoria_id=not.is.null'),
-      c0
+      c0,
+      // compra ainda sem categoria: está na fatura (e no "Sai"), mas em nenhuma conta da lista
+      comp ? [] : lerTudo('/rest/v1/lancamentos?select=valor&mes_ref=eq.' + mes
+              + '&status=neq.IGNORADO&categoria_id=is.null&natureza=eq.DESPESA').catch(function () { return []; })
     ]).then(function (r) {
       var linhas = r[0], cats = r[1], caixa = r[2], cfg = r[4];
+      var semCategoria = n((r[5] || []).reduce(function (t, l) { return t + (Number(l.valor) || 0); }, 0));
       // o gasto do mês de cada conta, separado: no cartão e na conta corrente
       var realCartao = {}, realCC = {};
       r[3].forEach(function (l) {
@@ -800,7 +804,7 @@ window.pedirTexto = function (o, feito) {
         familias: Object.keys(familias).sort(),
         diaDeHoje: diaDeHoje(mes), diasNoMes: diasNoMes(mes),
         totalPrevistoReceita: n(tpr), totalPrevistoDespesa: n(tpd),
-        totalRealizadoReceita: n(trr), totalRealizadoDespesa: n(trd),
+        totalRealizadoReceita: n(trr), totalRealizadoDespesa: n(trd), semCategoria: semCategoria,
         caixa: caixa, regime: comp ? 'COMPETENCIA' : 'CAIXA'
       };
     });
@@ -11229,6 +11233,11 @@ window.pedirTexto = function (o, feito) {
   .ma-res{display:flex;justify-content:space-between;gap:8px;margin:8px 0;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05)}
   .ma-res small{display:block;font-size:10.5px;color:var(--dim);letter-spacing:.05em;text-transform:uppercase}.ma-res b{font-size:14.5px;white-space:nowrap}
   .ma-res div:last-child{text-align:right}
+  .ma-est{margin:-2px 0 8px;padding:8px 12px;border-radius:14px;background:rgba(239,68,68,.08);font-size:12.5px}
+  .ma-est div{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+  .ma-est span{color:var(--dim)} .ma-est b{white-space:nowrap}
+  .ma-est .ma-est-t{border-top:1px solid rgba(255,255,255,.08);margin-top:3px;padding-top:6px}
+  .ma-est .ma-est-t span{color:inherit;font-weight:600}
   .ma-bus{position:relative}
   .ma-bus input{margin:0!important;width:100%;box-sizing:border-box;padding:8px 34px 8px 11px!important;font-size:14px!important}
   .ma-lp{position:absolute;right:4px;top:50%;transform:translateY(-50%);padding:4px 8px;color:var(--dim);font-size:18px;cursor:pointer}
@@ -12119,7 +12128,8 @@ function doisCartoes(r){
   var hR='<div class="dc-k" onclick="abrirFolhaMes(\'caixa\')">'+
     '<div class="dc-top">'+dcIc('res')+'Resultado<span class="dc-ab">&#9656;</span></div>'+
     '<div class="dc-big '+cl(res)+'">'+dcValor(res)+'</div>'+
-    '<div class="dc-qd">'+(passado?'fechou':(futuro?'previsto':'no fim do mês'))+'</div>'+
+    // "esperado", não "previsto": as saídas já somam o que passou do previsto (28/12)
+    '<div class="dc-qd">'+(passado?'fechou':(futuro?'esperado':'no fim do mês'))+'</div>'+
     (agora?dcLinha('hoje',DIM,'Até hoje',ateHoje,cl(ateHoje)):vazia)+
     dcLinha('ent',VERDE,'Entradas',totE,'pos',{cb:1,barra:agora?barra(ent,totE,VERDE):''})+
     dcLinha('sai',VERM,'Saídas',totS,'neg',{cb:1,barra:agora?barra(sai,totS,VERM):''})+
@@ -13797,7 +13807,7 @@ function renderMes(){
     return a.categoria<b.categoria?-1:1;
   });
   var rec=r.receitas.filter(function(d){return d.realizado>0||d.previsto>0;});
-  ST.mesDesp=lista; ST.mesRec=rec; ST.linhasMes=lista.concat(rec);
+  ST.mesDesp=lista; ST.mesRec=rec; ST.linhasMes=lista.concat(rec); ST.mesSemCat=r.semCategoria||0;
   var bq=ST.mesBusca||'';
   // a busca fica fora dos quadros e procura nas despesas e nas entradas (05/11)
   h+='<div class="ma-bus dc-busca"><input id="mesBusca" placeholder="buscar despesa ou entrada" autocomplete="off" value="'+tx(bq)+'" oninput="mesBuscar(this.value)">'+
@@ -13954,8 +13964,27 @@ function linhaArv(d, nat){
 function maCab(rot){
   return '<div class="ma-G ma-th"><span>'+rot+'</span><span>Previsto</span><span>'+(rot==='Entrada'?'Entrou':'Gasto')+'</span><span>Saldo</span></div>';
 }
-function maResumo(prev, real, rec){
+/* Despesas: o previsto é o plano; o que vai sair é o previsto MAIS o que já
+   passou dele (conta por conta) e as compras ainda sem categoria. A "sobra"
+   juntava as duas coisas (o que falta de umas menos o estouro de outras) e o
+   número não batia com o "Sai" do topo sem explicação (28/12). */
+function maResumo(prev, real, rec, est, nEst, semCat){
   var d=real-prev;
+  if(!rec && est!==undefined){
+    est=est||0; semCat=semCat||0;
+    var falta=Math.max(0, prev-(real-est));   // o que ainda cabe nas contas que não estouraram
+    var h='<div class="ma-res"><div><small>previsto</small><b>'+moeda(prev)+'</b></div><div><small>gasto</small><b>'+moeda(real)+'</b></div>'+
+      '<div><small>falta gastar</small><b class="pos">'+moeda(falta)+'</b></div></div>';
+    if(est>0.005 || semCat>0.005){
+      h+='<div class="ma-est">'+
+        (est>0.005?'<div><span>'+nEst+(nEst===1?' conta passou':' contas passaram')+' do previsto</span><b class="neg">+'+moeda(est)+'</b></div>':'')+
+        (semCat>0.005?'<div><span>Compras ainda sem categoria</span><b class="neg">+'+moeda(semCat)+'</b></div>':'')+
+        // mês que ainda não começou: é o mesmo número do "Sai" do topo (no mês corrente o
+        // topo conta o dinheiro que já saiu da conta, com a fatura do mês anterior)
+        '<div class="ma-est-t"><span>Despesa esperada no mês'+((ST.mes||'')>hojeRefTela()?' (= “Sai” do topo)':'')+'</span><b>'+moeda(prev+est+semCat)+'</b></div></div>';
+    }
+    return h;
+  }
   if(rec) return '<div class="ma-res"><div><small>previsto</small><b>'+moeda(prev)+'</b></div><div><small>entrou</small><b>'+moeda(real)+'</b></div>'+
     '<div><small>'+(d<-0.005?'falta entrar':'a mais')+'</small><b class="'+(d<-0.005?'':'pos')+'">'+moeda(Math.abs(d))+'</b></div></div>';
   return '<div class="ma-res"><div><small>previsto</small><b>'+moeda(prev)+'</b></div><div><small>gasto</small><b>'+moeda(real)+'</b></div>'+
@@ -13998,11 +14027,14 @@ function arvoreMes(lista, nat, q, bate){
 function desenharArvoreMes(){
   var q=normaliza(ST.mesBusca||'');
   var bate=function(d){ return !q || normaliza(d.categoria+' '+(d.grupo||'')+' '+nomeBonito(d.grupo||'')).indexOf(q)>=0; };
-  var soma=function(l){ var t={p:0,r:0}; l.forEach(function(d){ t.p+=d.previsto||0; t.r+=d.realizado||0; }); return t; };
+  var soma=function(l){ var t={p:0,r:0,est:0,nEst:0}; l.forEach(function(d){
+    var p=d.previsto||0, r=d.realizado||0; t.p+=p; t.r+=r;
+    if(r-p>0.005){ t.est+=r-p; t.nEst++; } }); return t; };
   var D=arvoreMes(ST.mesDesp||[], 'DESPESA', q, bate), R=arvoreMes(ST.mesRec||[], 'RECEITA', q, bate);
   var td=soma(D.vis), tr=soma(R.vis);
   if(el('mesArvD')) el('mesArvD').innerHTML=D.html;
-  if(el('mesResD')) el('mesResD').innerHTML=maResumo(td.p, td.r);
+  // com busca a conta é só das linhas filtradas: o "deve sair" do mês não faz sentido aí
+  if(el('mesResD')) el('mesResD').innerHTML=q ? maResumo(td.p, td.r) : maResumo(td.p, td.r, false, td.est, td.nEst, ST.mesSemCat);
   if(el('mesArvR')) el('mesArvR').innerHTML=R.html;
   if(el('mesResR')) el('mesResR').innerHTML=maResumo(tr.p, tr.r, true);
 }
