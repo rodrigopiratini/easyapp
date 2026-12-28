@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.88.2 \u00b7 18/12/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.88.3 \u00b7 28/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -2656,8 +2656,9 @@ window.pedirTexto = function (o, feito) {
         });
       }
 
-      var porCat = {}, porGrupo = {};
+      var porCat = {}, porGrupo = {}, grupoDe = {};
       r[1].forEach(function (x) {
+        grupoDe[x.categoria] = x.grupo;
         porCat[x.categoria] = n((porCat[x.categoria] || 0) + Number(x.valor));
         porGrupo[x.grupo] = n((porGrupo[x.grupo] || 0) + Number(x.valor));
       });
@@ -2685,7 +2686,7 @@ window.pedirTexto = function (o, feito) {
 
       return {
         ano: a, serie: serie, regime: competencia(r[5]) ? 'COMPETENCIA' : 'CAIXA',
-        categorias: lista(porCat, 'categoria'),
+        categorias: lista(porCat, 'categoria').map(function (x) { x.grupo = grupoDe[x.categoria] || ''; return x; }),
         grupos: lista(porGrupo, 'grupo'),
         receitaTotal: n(receitaTotal), despesaTotal: n(despesaTotal),
         saldoTotal: n(receitaTotal - despesaTotal), cartaoTotal: n(cartaoTotal),
@@ -10729,6 +10730,21 @@ window.pedirTexto = function (o, feito) {
   .barcat .l span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .barcat .t{height:6px;background:#0b101b;border-radius:4px;overflow:hidden}
   .barcat .t i{display:block;height:100%;background:var(--acc);border-radius:4px}
+  .pof-cab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}
+  .pof-cab b{font-size:14px}
+  .pof-sel{display:flex;gap:6px;margin-bottom:12px}
+  .pof-sel button{flex:1;border:1px solid #273349;background:#0b101b;color:var(--dim);border-radius:10px;padding:7px 6px;font-size:12.5px;font-weight:600}
+  .pof-sel button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .barcat.pof .l{align-items:flex-start}
+  .barcat.pof .l .pof-n{white-space:normal;overflow:visible;overflow-wrap:break-word;min-width:0;line-height:1.3}
+  .barcat.pof .l .num{white-space:nowrap;flex-shrink:0;text-align:right}
+  .pof-g{display:block;font-size:10.5px;color:var(--dim);font-weight:400;margin-top:1px}
+  .pof-dg{color:var(--dim);font-weight:400}
+  .pof-gr{cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .pof-seta{display:inline-block;width:14px;color:var(--dim)}
+  .pof-sub{display:flex;flex-direction:column;gap:8px;margin:-2px 0 4px 14px;padding-left:10px;border-left:2px solid #273349}
+  .pof-sub .l{font-size:12px}
+  .barcat .t i.pof-i2{background:#7aa7ff;opacity:.75}
   .bt-ico{background:#22304a;color:#9fb4d8;padding:7px 12px;font-size:16px;line-height:1}
   .navmes{display:flex;align-items:center;gap:8px;margin-top:10px}
   .mes-atual{flex:1;background:#0d1320;color:var(--txt);border:1px solid var(--line);
@@ -14545,6 +14561,70 @@ function barra(real,prev){
 }
 
 /* ---------- 3. PAINEL ---------- */
+/* "Para onde foi o dinheiro no ano" (1.88.3): TODAS as contas, não só as 12
+   maiores. Por grupo (toque abre as contas dele) ou a lista inteira de contas.
+   O % é sobre o total da lista, então tudo soma 100%. */
+function pctAno(v,t){ var p=t?v/t*100:0; return (p>0&&p<1)?'<1%':Math.round(p)+'%'; }
+function subNome(cat,grupo){
+  // "VEÍCULO - X" no grupo VEICULO também perde o prefixo (acento não conta)
+  var c=String(cat||''), g=String(grupo||'');
+  var sem=function(t){ return t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase(); };
+  if(g && sem(c).indexOf(sem(g))===0){
+    var r=c.slice(g.length).replace(/^\s*-\s*/,'').trim(); if(r) return r;
+  }
+  return c;
+}
+function htmlParaOndeFoi(a){
+  var cats=(a.categorias||[]).filter(function(x){ return x.valor>0.005; });
+  if(!cats.length) return '';
+  var tot=cats.reduce(function(t,x){ return t+x.valor; },0);
+  var vista=ST.anoVista||'grupo'; ST.anoAbertos=ST.anoAbertos||{};
+  var h='<div class="card"><div class="pof-cab"><div class="lbl">Para onde foi o dinheiro no ano</div>'+
+        '<b class="num">'+moeda(tot)+'</b></div>'+
+        '<div class="pof-sel"><button class="'+(vista==='grupo'?'on':'')+'" onclick="anoVista(\'grupo\')">Por grupo</button>'+
+        '<button class="'+(vista==='conta'?'on':'')+'" onclick="anoVista(\'conta\')">Todas as contas ('+cats.length+')</button></div>'+
+        '<div class="barcat pof">';
+  var linha=function(nome,v,maxv,pct,cls){
+    return '<div class="l"><span class="pof-n">'+nome+'</span>'+
+      '<span class="num">'+moeda(v)+' · '+(pct||pctAno(v,tot))+'</span></div>'+
+      '<div class="t"><i'+(cls?' class="'+cls+'"':'')+' style="width:'+Math.max(0.5,v/maxv*100).toFixed(1)+'%"></i></div>';
+  };
+  if(vista==='conta'){
+    var mx=cats[0].valor;
+    cats.forEach(function(x){
+      h+='<div>'+linha(tx(x.categoria),x.valor,mx)+'</div>';
+    });
+  } else {
+    var gs={}, ordem=[];
+    cats.forEach(function(x){
+      var g=x.grupo||'SEM GRUPO';
+      if(!gs[g]){ gs[g]={grupo:g,valor:0,contas:[]}; ordem.push(g); }
+      gs[g].valor+=x.valor; gs[g].contas.push(x);
+    });
+    var lg=ordem.map(function(g){ return gs[g]; }).sort(function(p,q){ return q.valor-p.valor; });
+    var mxg=lg[0].valor;
+    lg.forEach(function(G){
+      var ab=!!ST.anoAbertos[G.grupo], um=G.contas.length===1;
+      h+='<div class="pof-gr'+(ab?' ab':'')+'"'+(um?'':' onclick="anoAbrir('+JSON.stringify(G.grupo).replace(/"/g,'&quot;')+')"')+'>'+
+         linha((um?'':'<span class="pof-seta">'+(ab?'▾':'▸')+'</span>')+tx(G.grupo)+
+               (um?'':'<small class="pof-g">'+G.contas.length+' contas</small>'),G.valor,mxg)+'</div>';
+      if(ab && !um){
+        var mxc=G.contas[0].valor;
+        h+='<div class="pof-sub">';
+        G.contas.forEach(function(x){
+          // na conta dentro do grupo, o % é do grupo (o do ano está na linha do grupo)
+          h+='<div>'+linha(tx(subNome(x.categoria,G.grupo)),x.valor,mxc,
+             pctAno(x.valor,G.valor)+'<small class="pof-dg"> do grupo</small>','pof-i2')+'</div>';
+        });
+        h+='</div>';
+      }
+    });
+  }
+  return h+'</div></div>';
+}
+function anoVista(v){ ST.anoVista=v; renderPainel(); }
+function anoAbrir(g){ ST.anoAbertos=ST.anoAbertos||{}; ST.anoAbertos[g]=!ST.anoAbertos[g]; renderPainel(); }
+
 function renderPainel(){
   var a=ST.ano, c=el('tela-painel');
   if(!a) return;                     // ainda buscando
@@ -14580,16 +14660,7 @@ function renderPainel(){
   h+='<div class="card"><div class="lbl" style="margin-bottom:10px">Fatura do cartão por mês</div>'+
      grafLinha(a.serie, ST.cartao ? (ST.cartao.metaBase!==undefined?ST.cartao.metaBase:ST.cartao.meta) : 0)+'</div>';
 
-  var top=a.categorias.filter(function(x){return x.valor>0;}).slice(0,12);
-  var maxv=top.length?top[0].valor:1;
-  h+='<div class="card"><div class="lbl" style="margin-bottom:10px">Para onde foi o dinheiro no ano</div>'+
-     '<div class="barcat">';
-  top.forEach(function(x){
-    h+='<div><div class="l"><span>'+tx(x.categoria)+'</span>'+
-       '<span class="num">'+moeda(x.valor)+' · '+Math.round(x.valor/a.despesaTotal*100)+'%</span></div>'+
-       '<div class="t"><i style="width:'+(x.valor/maxv*100).toFixed(1)+'%"></i></div></div>';
-  });
-  h+='</div></div>';
+  h+=htmlParaOndeFoi(a);
 
   h+='<div class="card"><div class="lbl" style="margin-bottom:10px">Diagnóstico</div>'+
      diagnostico(a, mediaDesp, mediaRec, mediaCart)+'</div>';
