@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.90.1 \u00b7 29/12/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.90.2 \u00b7 29/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -11262,6 +11262,16 @@ window.pedirTexto = function (o, feito) {
   .xc-lin .xc-v{font-weight:700;white-space:nowrap}
   .xc-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:5px;overflow:hidden}
   .xc-bar i{display:block;height:100%;border-radius:3px}
+  /* linha compacta: nome · % · valor, e a barra embaixo */
+  .xc-m{padding:9px 0;border-top:1px solid var(--line)}
+  .xc-m>div:first-child{display:flex;align-items:baseline;gap:8px}
+  .xc-m .xc-nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .xc-m .xc-pc{font-size:11.5px;color:var(--dim)}
+  .xc-m .xc-v{font-weight:700;white-space:nowrap}
+  .k2l .kpi{min-width:0}
+  .k2l .k{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .k2l .k span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .k2l .k .ajuda{flex:none;margin-left:0}
   .xc-bt{margin-top:8px;width:100%;padding:9px!important;font-size:13px!important;border-radius:12px!important;
     background:rgba(168,85,247,.12)!important;border:1px dashed rgba(168,85,247,.55)!important;color:#d8b4fe!important;font-weight:600}
   #xcFolha label{display:block;font-size:12px;color:var(--dim);margin:10px 2px 4px}
@@ -15938,23 +15948,23 @@ function renderCartao(){
                                 : (k.fechada?' · fatura fechada':' · fecha em '+(k.dias-k.hoje)+' dias'))+
       (k.pendente>0?' · '+moeda(k.pendente)+' a confirmar':'')+'</div>'+
     barraComMarca(gm, mm, k.metaAteHoje, k.fechada ? 0 : k.dias)+
-    (k.gastoExtra>0.005?'<div class="m" style="margin-top:8px;font-size:12px">'+(k.regime==='COMPETENCIA'?'Total no cartão ':'Fatura total ')+
-      moeda(k.total)+' = contas do mês '+moeda(gm)+' + <span style="color:#c084fc">extras '+moeda(k.gastoExtra)+'</span></div>':'')+
     (gruposFatura().length?'<button class="fat-bt" onclick="event.stopPropagation();abrirFaturasFechadas()">🧾 Conferir fatura fechada'+
       (gruposFatura().length>1?' ('+gruposFatura().length+')':'')+' &#8250;</button>':'')+'</div>';
 
-  h+='<div class="kpis" style="margin-bottom:12px">'+
-     kpi('Ainda posso gastar', moeda(k.aindaPosso),
-         k.aindaPosso<0?'passou da meta de '+moeda(mm):'da meta de '+moeda(mm)+(k.gastoExtra>0.005?', sem os extras':''),
-         k.aindaPosso<0?'neg':'pos')+
-     kpi('Posso gastar por dia', moeda(k.porDiaDisponivel),
-         (k.fechada?(k.regime==='COMPETENCIA'?'mês encerrado':'fatura fechada'):'nos '+k.diasRestantes+' dias que faltam'),
-         k.porDiaDisponivel<0?'neg':'pos')+
-     kpi('Projeção', moeda(k.projecao),
-         k.projecao>mm?'estoura '+moeda(k.projecao-mm):'dentro da meta',
-         k.projecao>mm?'neg':'pos')+
-     kpi('Gasto médio/dia', moeda(k.mediaDia),
-         (k.parcelasMes>0.005?'sem as parcelas antigas · ':'')+'meta '+moeda(mm/k.dias)+'/dia','')+
+  // dois por linha, sempre em 2 linhas (título e valor): a explicação fica no "i"
+  var k2=function(t,v,d,cor){ return '<div class="kpi"><div class="k"><span>'+t+'</span>'+dica(d)+'</div><div class="v '+(cor||'')+'">'+v+'</div></div>'; };
+  h+='<div class="kpis k2l" style="margin-bottom:12px">'+
+     k2('Ainda posso gastar', moeda(k.aindaPosso),
+        (k.aindaPosso<0?'Passou da meta de '+moeda(mm):'O que sobra da meta de '+moeda(mm))+(k.gastoExtra>0.005?', sem contar os extras':'')+'.',
+        k.aindaPosso<0?'neg':'pos')+
+     k2('Gastar por dia', moeda(k.porDiaDisponivel),
+        k.fechada?(k.regime==='COMPETENCIA'?'Mês encerrado.':'Fatura fechada.'):'Quanto posso gastar por dia nos '+k.diasRestantes+' dias que faltam.',
+        k.porDiaDisponivel<0?'neg':'pos')+
+     k2('Projeção', moeda(k.projecao),
+        (k.projecao>mm?'Neste ritmo, estoura a meta em '+moeda(k.projecao-mm):'Neste ritmo, fica dentro da meta')+'. É uma estimativa: parcelas já lançadas + gasto médio por dia até fechar.',
+        k.projecao>mm?'neg':'pos')+
+     k2('Gasto médio/dia', moeda(k.mediaDia),
+        (k.parcelasMes>0.005?'Sem as parcelas antigas. ':'')+'A meta dá '+moeda(mm/k.dias)+' por dia.','')+
      '</div>';
 
   h+='<div class="card"><div class="lbl" style="margin-bottom:8px">Ritmo: meta x real'+(k.gastoExtra>0.005?' · só contas do mês':'')+'</div>'+
@@ -16070,26 +16080,25 @@ function calendario(k){
    A meta global vale de um mês em diante; o extra soma só no mês dele (viagem,
    presente). Com categoria, as compras dela no cartão saem do extra e o quadro
    mostra quanto já foi usado. */
+/* nome · % usado · valor, com a barra embaixo; vermelho quando passa */
+function linhaMeta(nome, usado, meta, cor, valor, toque){
+  var tem=usado!==null && meta>0, pc=tem?Math.round(usado/meta*100):0, passou=tem&&usado>meta+0.005;
+  return '<div class="xc-m'+(toque?' cc-toque" onclick="'+toque:'')+'"><div><span class="xc-nm">'+nome+'</span>'+
+    (tem?'<span class="xc-pc'+(passou?' neg':'')+'">'+pc+'%</span>':'')+'<span class="xc-v">'+valor+'</span></div>'+
+    (tem?'<div class="xc-bar"><i style="width:'+Math.max(0,Math.min(100,pc))+'%;background:'+(passou?'var(--bad)':cor)+'"></i></div>':'')+'</div>';
+}
 function quadroMetaCartao(k){
   var ex=k.extras||[], nm=NOMES_MES[+String(k.mes||ST.mes||'').slice(5,7)]||'';
   var h='<div class="card"><div class="lbl" style="margin-bottom:4px">Meta de '+nm.toLowerCase()+
     dica('A meta global vale todos os meses (muda em Config › Ajustes). O extra aumenta a meta só neste mês: '+
          'com uma categoria (ex.: a da viagem), as compras dela no cartão saem do extra e ficam fora das contas do mês (ritmo, gráfico e o que ainda dá para gastar); '+
          'sem categoria, o extra soma na verba livre do mês.')+'</div>'+
-    (function(){
-      var g=k.gastoMes||0, m=k.metaMes||0, p=m>0?Math.min(100,g/m*100):0;
-      return '<div class="xc-lin"><div style="flex:1;min-width:0">Contas do mês<small>usado '+moeda(g)+' de '+moeda(m)+
-        (g>m+0.005?' · <b class="neg">passou '+moeda(g-m)+'</b>':' · ainda '+moeda(m-g))+'</small>'+
-        '<div class="xc-bar"><i style="width:'+p.toFixed(1)+'%;background:'+(g>m+0.005?'var(--bad)':'var(--ok)')+'"></i></div></div>'+
-        '<div class="xc-v">'+moeda(m)+'</div></div>'; })();
+    linhaMeta('Contas do mês', k.gastoMes||0, k.metaMes||0, 'var(--ok)', moeda(k.metaMes||0), '');
   ex.forEach(function(e,i){
-    var usa=e.usado!==null && e.usado!==undefined, p=usa&&e.valor>0?Math.min(100,e.usado/e.valor*100):0, passou=usa&&e.usado>e.valor+0.005;
-    h+='<div class="xc-lin cc-toque" onclick="abrirExtraCartao('+i+')"><div style="flex:1;min-width:0">'+
-       '<span style="color:#c084fc">＋</span> '+tx(e.motivo||'Extra')+' <span class="cc-seta">&#8250;</span>'+
-       '<small>'+(e.grupo?'categoria '+tx(nomeBonito(e.grupo))+' · usado '+moeda(e.usado)+' de '+moeda(e.valor)+
-          (passou?' · <b class="neg">passou '+moeda(e.usado-e.valor)+'</b>':''):'soma na verba livre do mês')+'</small>'+
-       (usa?'<div class="xc-bar"><i style="width:'+p.toFixed(1)+'%;background:'+(passou?'var(--bad)':'#a855f7')+'"></i></div>':'')+
-       '</div><div class="xc-v" style="color:#c084fc">+'+moeda(e.valor)+'</div></div>';
+    var usa=e.usado!==null && e.usado!==undefined;
+    // o complemento entre parênteses do motivo só aparece ao tocar (na folha do extra)
+    var nome='<span style="color:#c084fc">＋</span> '+tx(String(e.motivo||'Extra').replace(/\s*\([^)]*\)\s*$/,'')||'Extra')+' <span class="cc-seta">&#8250;</span>';
+    h+=linhaMeta(nome, usa?e.usado:null, e.valor, '#a855f7', '<span style="color:#c084fc">'+moeda(e.valor)+'</span>', 'abrirExtraCartao('+i+')');
   });
   if(ex.length) h+='<div class="xc-lin"><div><b>Total com os extras</b></div><div class="xc-v">'+moeda(k.meta)+'</div></div>';
   h+='<button class="xc-bt" onclick="abrirExtraCartao(-1)">＋ Extra só neste mês</button></div>';
