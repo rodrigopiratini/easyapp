@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.88.5 \u00b7 28/12/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.89.0 \u00b7 29/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -3075,6 +3075,40 @@ window.pedirTexto = function (o, feito) {
     });
   }
 
+  /* CONFERÊNCIA (29/12): o Plano (Caixa projetado / Ano a ano) contra a tela
+     do Mês, mês a mês. A projeção somava só o previsto nos anos seguintes e
+     esqueceu R$ 16,9 mil de parcelas de 2027 sem que nada avisasse; agora cada
+     mês futuro com previsto gravado é refeito pela conta da tela do Mês (o
+     "Entra" e o "Sai" dela) e qualquer diferença acima de R$ 1 aparece na tela.
+     Confere também o ponto de partida: o "fecha com" deste mês contra o
+     "Contas no fim do mês" do Mês. Os eventos futuros (EVENTOS_FUTUROS) só
+     existem no Plano, então saem da comparação. Até 60 meses. */
+  function conferirProjecao() {
+    var hoje = hojeRef();
+    return projecaoFutura(0).then(function (proj) {
+      var gr = proj.gravados || {};
+      var refs = proj.meses.filter(function (m) { return m.ref > hoje && gr[m.ref]; }).slice(0, 60);
+      return Promise.all([
+        refs.length ? carregarFluxo(refs[0].ref, refs[refs.length - 1].ref) : null,
+        caixaDoMes(hoje).catch(function () { return null; })
+      ]).then(function (R) {
+        var fx = R[0], cx = R[1], difs = [], ev = proj.eventos || [];
+        refs.forEach(function (m) {
+          var f = fx(m.ref), evt = 0;
+          ev.forEach(function (e) { if (e.ano === m.ano && e.mes === m.mes) evt += e.valor; });
+          var entraMes = n(f.aReceber), saiMes = n(f.aPagar), saiPlano = n(m.despesa - evt);
+          if (Math.abs(m.receita - entraMes) > 1 || Math.abs(saiPlano - saiMes) > 1)
+            difs.push({ ref: m.ref, entraPlano: n(m.receita), entraMes: entraMes, saiPlano: saiPlano, saiMes: saiMes });
+        });
+        var m0 = proj.meses[0], inicio = null;
+        if (cx && m0 && m0.ref === hoje && cx.saldoProjetado !== undefined && Math.abs(m0.acumulado - cx.saldoProjetado) > 1)
+          inicio = { plano: n(m0.acumulado), mes: n(cx.saldoProjetado) };
+        return { ok: !difs.length && !inicio, meses: refs.length, ate: refs.length ? refs[refs.length - 1].ref : null,
+                 difs: difs, inicio: inicio, em: Date.now() };
+      });
+    });
+  }
+
   function montarProjecaoFutura(p, fluxo, c, fluxoAte) {
     var eventos = String(c.EVENTOS_FUTUROS || '').split(';').map(function (q) {
       var x = q.split('|');
@@ -3145,7 +3179,7 @@ window.pedirTexto = function (o, feito) {
     }).sort(function (a, b) { return a.ano - b.ano; });
 
     return { saldoInicial: p.saldoInicial, meses: meses, anos: lista,
-             eventos: eventos,
+             eventos: eventos, gravados: p.gravados || {},
              reajusteContrato: cfgNum(c, 'REAJUSTE_CONTRATO', 0.05),
              mesReajuste: cfgNum(c, 'MES_REAJUSTE_CONTRATO', 10) };
   }
@@ -5487,6 +5521,7 @@ window.pedirTexto = function (o, feito) {
     apiAno: ano,
     apiMetas: metas,
     apiProjecaoFutura: projecaoFutura,
+    apiConferirProjecao: conferirProjecao,
     apiPlanoLongoPrazo: planoLongoPrazo,
     apiPatrimonio: patrimonio,
     apiPlanoSimples: planoSimples,
@@ -5533,7 +5568,7 @@ window.pedirTexto = function (o, feito) {
     apiRecalcularMetas: metas
   };
 
-  var LEITURAS = /^api(Estado|Resumo|SugestoesPrevisto|Saldos|Cartao|Extrato|Categorias|Ano|Metas|Projecao|Plano|Patrimonio|Configuracoes|AnosDaFC|CalcularAlvo|Extras|Auditoria|GerarConsolidado|RecalcularMetas)/;
+  var LEITURAS = /^api(Estado|Resumo|SugestoesPrevisto|Saldos|Cartao|Extrato|Categorias|Ano|Metas|Projecao|ConferirProjecao|Plano|Patrimonio|Configuracoes|AnosDaFC|CalcularAlvo|Extras|Auditoria|GerarConsolidado|RecalcularMetas)/;
 
   var TEMPOS = [];
   function marcarTempo(nome, ms, falhou) {
@@ -11233,6 +11268,13 @@ window.pedirTexto = function (o, feito) {
   .ma-res{display:flex;justify-content:space-between;gap:8px;margin:8px 0;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05)}
   .ma-res small{display:block;font-size:10.5px;color:var(--dim);letter-spacing:.05em;text-transform:uppercase}.ma-res b{font-size:14.5px;white-space:nowrap}
   .ma-res div:last-child{text-align:right}
+  .conf-ok{font-size:11.5px;color:var(--ok);margin:2px 0 8px}
+  .conf-ok.conf-esp{color:var(--dim)}
+  .conf-ruim{font-size:12px;margin:4px 0 10px;padding:9px 11px;border-radius:12px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.45)}
+  .conf-ruim b{color:#ff8a8a}
+  .conf-sub{color:var(--dim);font-size:11px;margin-top:3px}
+  .conf-l{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid rgba(255,255,255,.06);margin-top:4px}
+  .conf-l span:last-child{text-align:right}
   .ma-est{margin:-2px 0 8px;padding:8px 12px;border-radius:14px;background:rgba(239,68,68,.08);font-size:12.5px}
   .ma-est div{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
   .ma-est span{color:var(--dim)} .ma-est b{white-space:nowrap}
@@ -15455,14 +15497,47 @@ function garantirProjecaoLonga(){
     if(!p || !p.meses) return;
     ST.projLonga=p; ST.projLongaEm=Date.now();
     if(ST.telaAtual==='analise' && ST.modoAnalise==='PAINEL') renderPainel();
+    conferirProjecaoTela();
   }).withFailureHandler(function(){ ST.buscandoProj=false; })
     .apiProjecaoFutura(0);
+}
+
+/* A conferência do Plano com a tela do Mês (29/12): roda por trás depois da
+   projeção; com diferença, um aviso vermelho com os meses; sem, uma linha verde. */
+function conferirProjecaoTela(){
+  if(ST.conferindo) return;
+  ST.conferindo=true;
+  google.script.run.withSuccessHandler(function(r){
+    ST.conferindo=false; ST.confProj=r||null;
+    if(ST.telaAtual==='analise' && ST.modoAnalise==='PAINEL') renderPainel();
+  }).withFailureHandler(function(){ ST.conferindo=false; ST.confProj={erro:true}; })
+    .apiConferirProjecao();
+}
+function htmlConferencia(){
+  var r=ST.confProj;
+  if(!r) return '<div class="conf-ok conf-esp">Conferindo com a tela do Mês…</div>';
+  if(r.erro) return '<div class="conf-ruim">Não consegui conferir o Plano com a tela do Mês agora. Toque em atualizar e tente de novo.</div>';
+  var MES=['','jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  var rot=function(ref){ return MES[Number(ref.slice(5,7))]+'/'+ref.slice(2,4); };
+  if(r.ok) return '<div class="conf-ok">&#10003; Conferido com a tela do Mês: '+(r.meses?r.meses+' meses batem'+(r.ate?' (até '+rot(r.ate)+')':''):'o ponto de partida bate')+'.</div>';
+  var h='<div class="conf-ruim"><b>&#9888; O Plano não bate com a tela do Mês</b>'+
+        '<div class="conf-sub">Não use estes números para decidir até corrigir. Avise o suporte com um print.</div>';
+  if(r.inicio) h+='<div class="conf-l"><span>Fim deste mês</span><span>Plano '+moeda(r.inicio.plano)+' × Mês '+moeda(r.inicio.mes)+'</span></div>';
+  r.difs.slice(0,8).forEach(function(d){
+    var t=[];
+    if(Math.abs(d.entraPlano-d.entraMes)>1) t.push('entra '+moeda(d.entraPlano)+' × '+moeda(d.entraMes));
+    if(Math.abs(d.saiPlano-d.saiMes)>1) t.push('sai '+moeda(d.saiPlano)+' × '+moeda(d.saiMes));
+    h+='<div class="conf-l"><span>'+rot(d.ref)+'</span><span>'+t.join(' · ')+'</span></div>';
+  });
+  if(r.difs.length>8) h+='<div class="conf-sub">e mais '+(r.difs.length-8)+' meses.</div>';
+  return h+'<div class="conf-sub">Primeiro valor: Plano · segundo: tela do Mês.</div></div>';
 }
 
 function blocoProximos(){
   garantirProjecaoLonga();
   var p=ST.projLonga || ST.projecaoAnual;
   if(!p || !p.meses) return '';
+  if(ST.projLonga && !ST.confProj && !ST.conferindo) conferirProjecaoTela();
   // parte do saldo projetado no fim deste mês (o que a tela do Mês mostra),
   // não do saldo de hoje: o mês corrente ainda tem o que entra e o que sai
   var fimMes = p.meses[0] || { acumulado: p.saldoInicial, mes: new Date().getMonth()+1 };
@@ -15470,7 +15545,7 @@ function blocoProximos(){
     '<div class="lbl">Caixa projetado</div>'+
     '<span class="num" style="font-weight:700;font-size:13px">parte de '+
       moeda(fimMes.acumulado)+' <span style="font-weight:400;color:var(--dim);font-size:11px">fim de '+
-      CURTO[fimMes.mes]+'</span></span></div>';
+      CURTO[fimMes.mes]+'</span></span></div>'+htmlConferencia();
 
   /* o ano de HOJE (01/12): era o do mês escolhido na tela Mês - quem tinha ido a jan/27
      no Mês via a Análise abrir 2027 em cima e 2026 fechado embaixo */
