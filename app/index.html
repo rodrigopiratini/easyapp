@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.89.0 \u00b7 29/12/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.90.0 \u00b7 29/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -936,7 +936,7 @@ window.pedirTexto = function (o, feito) {
       lerTudo('/rest/v1/' + rm + '?select=categoria,grupo,previsto,realizado,sai_por'
            + '&mes_ref=eq.' + mes + '&sai_por=eq.CARTAO&order=categoria'),
       c0,
-      lerTudo('/rest/v1/lancamentos?select=id,data,valor,descricao,fornecedor,meio,categorias(nome,grupo),contas(nome)'
+      lerTudo('/rest/v1/lancamentos?select=id,data,valor,descricao,fornecedor,meio,parcela_num,categorias(nome,grupo),contas(nome)'
               + (comp ? dataEntre(mes) : '&mes_ref=eq.' + mes)
               + '&meio=eq.CARTAO_CREDITO&natureza=eq.DESPESA&status=neq.IGNORADO'),
       lerTudo('/rest/v1/' + rm + '?select=categoria,grupo,previsto&mes_ref=eq.' + mes),
@@ -957,6 +957,17 @@ window.pedirTexto = function (o, feito) {
       extras.forEach(function (e) { if (e.grupo) gruposDoExtra[e.grupo] = e.motivo || e.grupo; });
       var extra = n(extras.reduce(function (t, e) { return t + e.valor; }, 0));
       var meta = n(metaBase + extra);
+      /* CONTAS DO MÊS x EXTRAS (29/12): a compra de uma categoria com extra
+         (Ecovix, viagem) é paga pelo extra. O ritmo, o gráfico e o "ainda posso
+         gastar" contam só as contas do mês: meta global + extra sem categoria,
+         contra as compras fora dos grupos com extra. */
+      var ehDoExtra = function (l) { return !!gruposDoExtra[String(((l.categorias || {}).grupo) || '').toUpperCase()]; };
+      var metaMes = n(metaBase + extras.reduce(function (t, e) { return t + (e.grupo ? 0 : e.valor); }, 0));
+      var gastoExtra = n(r[3].reduce(function (t, l) { return t + (ehDoExtra(l) ? (Number(l.valor) || 0) : 0); }, 0));
+      var gastoMes = n((Number(t.total) || 0) - gastoExtra);
+      // parcela 2 em diante já vinha de antes: é fixa, não se repete por dia
+      var parcelasMes = n(r[3].reduce(function (t, l) {
+        return t + (!ehDoExtra(l) && Number(l.parcela_num) >= 2 ? (Number(l.valor) || 0) : 0); }, 0));
       // o cartao anda pelo CICLO da fatura (29/09 a 28/10), nao pelo mes - em competência, pelo mês
       var ciclo = comp ? cicloDoMes(mes) : cicloDaFaturaDosCartoes(cfg, r[5], mes);
       var dias = ciclo.dias, dia = ciclo.hoje;
@@ -966,6 +977,7 @@ window.pedirTexto = function (o, feito) {
          em linha reta. Faltava aqui e o gráfico aparecia vazio. */
       var porDia = {}, DIA = 86400000;
       r[3].forEach(function (l) {
+        if (ehDoExtra(l)) return;   // o extra tem o quadro dele
         var p = String(l.data).split('-');
         var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
         var idx = Math.round((d - ciclo.ini) / DIA) + 1;
@@ -979,7 +991,7 @@ window.pedirTexto = function (o, feito) {
       var serie = [], acum = 0;
       for (var d2 = 1; d2 <= dias; d2++) {
         acum += porDia[d2] || 0;
-        serie.push({ dia: d2, meta: n(meta / dias * d2), metaBase: n(metaBase / dias * d2), real: d2 <= dia ? n(acum) : null });
+        serie.push({ dia: d2, meta: n(metaMes / dias * d2), metaBase: n(metaBase / dias * d2), real: d2 <= dia ? n(acum) : null });
       }
       var porCategoria = r[1].map(function (l) {
         var m = n(l.previsto), g = n(l.realizado);
@@ -1071,9 +1083,13 @@ window.pedirTexto = function (o, feito) {
         porCartao: porCartao, porGrupo: porGrupo,
         total: n(t.total), meta: meta, metaBase: metaBase, extra: extra, extras: extras, mes: mes, dias: dias, hoje: dia,
         diasRestantes: Math.max(0, dias - dia),
-        metaAteHoje: n(meta * dia / dias), desvio: n(t.total - meta * dia / dias),
-        projecao: dia ? n(t.total / dia * dias) : 0,
-        porDiaDisponivel: n((meta - t.total) / Math.max(1, dias - dia)),
+        // daqui para baixo, só as contas do mês (sem as compras pagas por extra)
+        gastoMes: gastoMes, metaMes: metaMes, gastoExtra: gastoExtra, parcelasMes: parcelasMes,
+        aindaPosso: n(metaMes - gastoMes),
+        metaAteHoje: n(metaMes * dia / dias), desvio: n(gastoMes - metaMes * dia / dias),
+        mediaDia: dia ? n((gastoMes - parcelasMes) / dia) : 0,
+        projecao: dia ? n(parcelasMes + (gastoMes - parcelasMes) / dia * dias) : gastoMes,
+        porDiaDisponivel: n((metaMes - gastoMes) / Math.max(1, dias - dia)),
         pendente: 0, fechada: ciclo.fechada, ciclo: ciclo.rotulo,
         serie: serie, porCategoria: porCategoria, regime: comp ? 'COMPETENCIA' : 'CAIXA'
       };
@@ -15900,19 +15916,20 @@ function faturaJaConferi(i){
 function renderCartao(){
   var k=ST.cartao, c=el('tela-cartao');
   if(!k){ c.innerHTML=''; return; }
-  var acima = k.total - k.metaAteHoje;      // >0 = gastando mais rapido que o permitido
+  var gm=k.gastoMes, mm=k.metaMes;          // só as contas do mês; os extras têm o quadro deles
+  var acima = gm - k.metaAteHoje;      // >0 = gastando mais rapido que o permitido
   var h='';
   carregarFaturasFechadas();
   garantirContasInfo();
 
   // tocar no quadro abre as compras que fazem este número (Extrato → Cartão)
   h+='<div class="card cc-toque" onclick="if(!event.target.closest(\'.ajuda\'))verComprasDoCartao()">'+
-    '<div class="row"><div><div class="lbl">Onde estou <span class="cc-seta">&#8250;</span></div>'+
-      '<div class="big '+(acima>0?'neg':'pos')+'">'+moeda(k.total)+'</div></div>'+
+    '<div class="row"><div><div class="lbl">'+(k.gastoExtra>0.005?'Contas do mês':'Onde estou')+' <span class="cc-seta">&#8250;</span></div>'+
+      '<div class="big '+(acima>0?'neg':'pos')+'">'+moeda(gm)+'</div></div>'+
     '<div style="text-align:right"><div class="lbl">Onde deveria estar'+
       dica(k.regime==='COMPETENCIA'
-        ? 'Dia '+k.hoje+' de '+k.dias+' do mês · compras de '+(k.ciclo||'')+' (competência: pela data da compra). O traço branco na barra é onde você deveria estar hoje. Meta do mês '+moeda(k.meta)+'.'
-        : 'Dia '+k.hoje+' de '+k.dias+' do ciclo · fatura de '+(k.ciclo||'')+'. O traço branco na barra é onde você deveria estar hoje. Meta do mês '+moeda(k.meta)+'.')+'</div>'+
+        ? 'Dia '+k.hoje+' de '+k.dias+' do mês · compras de '+(k.ciclo||'')+' (competência: pela data da compra). O traço branco na barra é onde você deveria estar hoje. Meta do mês '+moeda(mm)+(k.gastoExtra>0.005?', sem os extras':'')+'.'
+        : 'Dia '+k.hoje+' de '+k.dias+' do ciclo · fatura de '+(k.ciclo||'')+'. O traço branco na barra é onde você deveria estar hoje. Meta do mês '+moeda(mm)+(k.gastoExtra>0.005?', sem os extras':'')+'.')+'</div>'+
       '<div class="num" style="font-size:22px;font-weight:700;color:var(--dim)">'+
       moeda(k.metaAteHoje)+'</div></div></div>'+
     '<div class="m" style="margin-top:4px;font-size:13px;color:'+(acima>0?'var(--bad)':'var(--ok)')+'">'+
@@ -15920,24 +15937,28 @@ function renderCartao(){
       (k.regime==='COMPETENCIA' ? (k.fechada?' · mês encerrado':' · o mês acaba em '+(k.dias-k.hoje)+' dias')
                                 : (k.fechada?' · fatura fechada':' · fecha em '+(k.dias-k.hoje)+' dias'))+
       (k.pendente>0?' · '+moeda(k.pendente)+' a confirmar':'')+'</div>'+
-    barraComMarca(k.total, k.meta, k.metaAteHoje, k.fechada ? 0 : k.dias)+
+    barraComMarca(gm, mm, k.metaAteHoje, k.fechada ? 0 : k.dias)+
+    (k.gastoExtra>0.005?'<div class="m" style="margin-top:8px;font-size:12px">'+(k.regime==='COMPETENCIA'?'Total no cartão ':'Fatura total ')+
+      moeda(k.total)+' = contas do mês '+moeda(gm)+' + <span style="color:#c084fc">extras '+moeda(k.gastoExtra)+'</span></div>':'')+
     (gruposFatura().length?'<button class="fat-bt" onclick="event.stopPropagation();abrirFaturasFechadas()">🧾 Conferir fatura fechada'+
       (gruposFatura().length>1?' ('+gruposFatura().length+')':'')+' &#8250;</button>':'')+'</div>';
 
   h+='<div class="kpis" style="margin-bottom:12px">'+
+     kpi('Ainda posso gastar', moeda(k.aindaPosso),
+         k.aindaPosso<0?'passou da meta de '+moeda(mm):'da meta de '+moeda(mm)+(k.gastoExtra>0.005?', sem os extras':''),
+         k.aindaPosso<0?'neg':'pos')+
      kpi('Posso gastar por dia', moeda(k.porDiaDisponivel),
          (k.fechada?(k.regime==='COMPETENCIA'?'mês encerrado':'fatura fechada'):'nos '+k.diasRestantes+' dias que faltam'),
          k.porDiaDisponivel<0?'neg':'pos')+
-     kpi('Meta por dia', moeda(k.meta/k.dias), 'se fosse parelho o mês todo','')+
      kpi('Projeção', moeda(k.projecao),
-         k.projecao>k.meta?'estoura '+moeda(k.projecao-k.meta):'dentro da meta',
-         k.projecao>k.meta?'neg':'pos')+
-     kpi('Gasto médio/dia', moeda(k.hoje>0?k.total/k.hoje:0),
-         'até agora neste mês','')+
+         k.projecao>mm?'estoura '+moeda(k.projecao-mm):'dentro da meta',
+         k.projecao>mm?'neg':'pos')+
+     kpi('Gasto médio/dia', moeda(k.mediaDia),
+         (k.parcelasMes>0.005?'sem as parcelas antigas · ':'')+'meta '+moeda(mm/k.dias)+'/dia','')+
      '</div>';
 
   h+=quadroMetaCartao(k);
-  h+='<div class="card"><div class="lbl" style="margin-bottom:8px">Ritmo: meta x real</div>'+
+  h+='<div class="card"><div class="lbl" style="margin-bottom:8px">Ritmo: meta x real'+(k.gastoExtra>0.005?' · só contas do mês':'')+'</div>'+
      grafico(k)+'</div>';
   h+=resumoPorCartao(k)+pizzaCategorias(k);
 
@@ -15953,6 +15974,8 @@ function renderCartao(){
     // gasto para o menor.
     var porGasto = function(a,b){ return b.gasto-a.gasto; };
     var estourou = function(x){ return x.meta>0 && x.sobra<0; };
+    var dosExtras = cats.filter(function(x){return !!x.doExtra;}).sort(porGasto);
+    cats = cats.filter(function(x){return !x.doExtra;});
     var estouradas = cats.filter(estourou).sort(porGasto);
     var comSaldo   = cats.filter(function(x){return x.meta>0 && !estourou(x);}).sort(porGasto);
     var semMeta    = cats.filter(function(x){return !(x.meta>0);}).sort(porGasto);
@@ -16010,6 +16033,7 @@ function renderCartao(){
     }
     bloco('Ainda tem saldo','var(--ok)','',comSaldo);
     bloco('Sem meta definida','var(--dim)','defina na aba Mês para entrar no controle',semMeta);
+    bloco('Extras','#c084fc','fora das contas do mês',dosExtras);
     h+='</div>';
   }
   c.innerHTML=h;
@@ -16049,9 +16073,14 @@ function quadroMetaCartao(k){
   var ex=k.extras||[], nm=NOMES_MES[+String(k.mes||ST.mes||'').slice(5,7)]||'';
   var h='<div class="card"><div class="lbl" style="margin-bottom:4px">Meta de '+nm.toLowerCase()+
     dica('A meta global vale todos os meses (muda em Config › Ajustes). O extra aumenta a meta só neste mês: '+
-         'com uma categoria (ex.: a da viagem), as compras dela no cartão saem do extra e não comem a verba livre; '+
+         'com uma categoria (ex.: a da viagem), as compras dela no cartão saem do extra e ficam fora das contas do mês (ritmo, gráfico e o que ainda dá para gastar); '+
          'sem categoria, o extra soma na verba livre do mês.')+'</div>'+
-    '<div class="xc-lin"><div>Meta global</div><div class="xc-v">'+moeda(k.metaBase!==undefined?k.metaBase:k.meta)+'</div></div>';
+    (function(){
+      var g=k.gastoMes||0, m=k.metaMes||0, p=m>0?Math.min(100,g/m*100):0;
+      return '<div class="xc-lin"><div style="flex:1;min-width:0">Contas do mês<small>usado '+moeda(g)+' de '+moeda(m)+
+        (g>m+0.005?' · <b class="neg">passou '+moeda(g-m)+'</b>':' · ainda '+moeda(m-g))+'</small>'+
+        '<div class="xc-bar"><i style="width:'+p.toFixed(1)+'%;background:'+(g>m+0.005?'var(--bad)':'var(--ok)')+'"></i></div></div>'+
+        '<div class="xc-v">'+moeda(m)+'</div></div>'; })();
   ex.forEach(function(e,i){
     var usa=e.usado!==null && e.usado!==undefined, p=usa&&e.valor>0?Math.min(100,e.usado/e.valor*100):0, passou=usa&&e.usado>e.valor+0.005;
     h+='<div class="xc-lin cc-toque" onclick="abrirExtraCartao('+i+')"><div style="flex:1;min-width:0">'+
@@ -16061,7 +16090,7 @@ function quadroMetaCartao(k){
        (usa?'<div class="xc-bar"><i style="width:'+p.toFixed(1)+'%;background:'+(passou?'var(--bad)':'#a855f7')+'"></i></div>':'')+
        '</div><div class="xc-v" style="color:#c084fc">+'+moeda(e.valor)+'</div></div>';
   });
-  if(ex.length) h+='<div class="xc-lin"><div><b>Meta do mês</b></div><div class="xc-v">'+moeda(k.meta)+'</div></div>';
+  if(ex.length) h+='<div class="xc-lin"><div><b>Total com os extras</b></div><div class="xc-v">'+moeda(k.meta)+'</div></div>';
   h+='<button class="xc-bt" onclick="abrirExtraCartao(-1)">＋ Extra só neste mês</button></div>';
   return h;
 }
@@ -16138,13 +16167,14 @@ function grafico(k){
   var serie=k.serie||[], dias=k.dias||30;
   var reais=serie.filter(function(x){return x.real!==null;});
   var hoje=reais.length?reais[reais.length-1]:{dia:1,real:0};
-  var proj=k.projecao||k.total||0;
-  var max=Math.max(k.meta, k.total, proj)*1.08||1;
+  var proj=k.projecao||k.gastoMes||0;
+  var max=Math.max(k.metaMes, k.gastoMes, proj)*1.08||1;
   var X=function(d){ return L+(d-1)/((dias-1)||1)*(W-L-R); };
   var Y=function(v){ return T+(1-v/max)*(H-T-B); };
-  var acima=k.total>k.metaAteHoje, corR=acima?'#ef4444':'#22c55e';
+  var acima=k.gastoMes>k.metaAteHoje, corR=acima?'#ef4444':'#22c55e';
   var pm='', pr='', pb='', faixa='';
-  var temExtra=(k.extra||0)>0.005 && serie.length && serie[0].metaBase!==undefined;
+  var extraLivre=(k.metaMes||0)-(k.metaBase||0);   // o extra com categoria não entra neste gráfico
+  var temExtra=extraLivre>0.005 && serie.length && serie[0].metaBase!==undefined;
   serie.forEach(function(x){ pm+=(pm?'L':'M')+X(x.dia).toFixed(1)+','+Y(x.meta).toFixed(1)+' '; });
   if(temExtra){
     // a faixa roxa entre a meta global e a meta com o extra: gastar dentro dela é usar o extra
@@ -16168,11 +16198,11 @@ function grafico(k){
     '<circle cx="'+X(hoje.dia).toFixed(1)+'" cy="'+Y(hoje.real).toFixed(1)+'" r="5" fill="'+corR+'" stroke="#0f1420" stroke-width="2"/>'+
     '<text x="'+Math.min(W-60,X(hoje.dia)+8).toFixed(1)+'" y="'+(Y(hoje.real)-8).toFixed(1)+'" font-size="11.5" font-weight="800" fill="'+corR+'">hoje '+kk(hoje.real)+'</text>'+
     // projeção perto da meta: o rótulo da meta anda para a esquerda, senão um escreve em cima do outro
-    '<text x="'+((!k.fechada && Math.abs(Y(proj)-Y(k.meta))<14)?(W-R-92):(W-R))+'" y="'+(Y(k.meta)-6).toFixed(1)+'" text-anchor="end" font-size="10.5" fill="'+(temExtra?'#c084fc':'#94a3b8')+'">meta '+kk(k.meta)+'</text>'+
+    '<text x="'+((!k.fechada && Math.abs(Y(proj)-Y(k.metaMes))<14)?(W-R-92):(W-R))+'" y="'+(Y(k.metaMes)-6).toFixed(1)+'" text-anchor="end" font-size="10.5" fill="'+(temExtra?'#c084fc':'#94a3b8')+'">meta '+kk(k.metaMes)+'</text>'+
     (temExtra?'<text x="'+(W-R)+'" y="'+(Y(k.metaBase)+13).toFixed(1)+'" text-anchor="end" font-size="10" fill="#94a3b8">global '+kk(k.metaBase)+'</text>':'')+
-    (!k.fechada?'<text x="'+(W-R)+'" y="'+(Y(proj)+(proj>k.meta?-6:14)).toFixed(1)+'" text-anchor="end" font-size="10.5" font-weight="700" fill="'+corR+'">projeção '+kk(proj)+'</text>':'')+
+    (!k.fechada?'<text x="'+(W-R)+'" y="'+(Y(proj)+(proj>k.metaMes?-6:14)).toFixed(1)+'" text-anchor="end" font-size="10.5" font-weight="700" fill="'+corR+'">projeção '+kk(proj)+'</text>':'')+
     '</svg><div class="m" style="font-size:10.5px">área = seu gasto acumulado · tracejado = meta por dia'+
-    (temExtra?' · <span style="color:#c084fc">faixa roxa = extra deste mês ('+kk(k.extra)+')</span>':'')+'</div>';
+    (temExtra?' · <span style="color:#c084fc">faixa roxa = extra deste mês ('+kk(extraLivre)+')</span>':'')+'</div>';
 }
 
 /* ---------- EXTRATO: tudo que entrou e saiu, com ajuste na linha ---------- */
