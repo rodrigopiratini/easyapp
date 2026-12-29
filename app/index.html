@@ -38,7 +38,7 @@
   <button id="tSim">Desbloquear</button>
   <button id="tNao" class="sec">Entrar com e-mail e senha</button>
 </div></div>
-<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.90.0 \u00b7 29/12/2026"};</script>
+<script>window.EASYAPP_CFG = {"url": "https://nhngqhgxmrnqbcnklrwc.supabase.co", "anon": "sb_publishable_SGsAAryHXSZjAuBFSZoYfQ_3D37nUeN", "versao": "1.90.1 \u00b7 29/12/2026"};</script>
 <script>/* Janela de texto no padrão do app, no lugar do prompt() do sistema
  * (caixa branca do Android, fora do tema). pedirTexto({ titulo, dica, valor,
  * placeholder, tipo: 'texto'|'valor'|'senha', ok: 'Criar' }, function (texto) {})
@@ -15957,9 +15957,10 @@ function renderCartao(){
          (k.parcelasMes>0.005?'sem as parcelas antigas · ':'')+'meta '+moeda(mm/k.dias)+'/dia','')+
      '</div>';
 
-  h+=quadroMetaCartao(k);
   h+='<div class="card"><div class="lbl" style="margin-bottom:8px">Ritmo: meta x real'+(k.gastoExtra>0.005?' · só contas do mês':'')+'</div>'+
      grafico(k)+'</div>';
+  // o que é só do mês fica junto (ritmo colado nos números de cima); os extras vêm depois
+  h+=quadroMetaCartao(k);
   h+=resumoPorCartao(k)+pizzaCategorias(k);
 
   var cats=(k.porCategoria||[]).filter(function(x){return x.gasto>0||x.meta>0;});
